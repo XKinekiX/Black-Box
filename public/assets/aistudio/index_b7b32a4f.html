@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Control de Ventas</title>
+  <style>
+    :root {
+      --bg-black: #000000;
+      --bg-surface: #121212;
+      --bg-card: #181818;
+      --bg-input: #222222;
+      --border-color: #2c2c2c;
+      --border-light: #3d3d3d;
+      --text-main: #ffffff;
+      --text-muted: #8e8e93;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-black);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      background-color: var(--bg-black);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .header-actions button {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* TABS */
+    nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      background-color: var(--bg-black);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 12px 2px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn.active {
+      color: var(--text-main);
+      border-bottom-color: var(--text-main);
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      padding-bottom: 30px;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* TARJETAS & ENTRADAS */
+    .card {
+      background-color: var(--bg-card);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      border: 1px solid var(--border-color);
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    input {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      width: 100%;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--border-light);
+    }
+
+    .btn {
+      background-color: #222222;
+      color: var(--text-main);
+      border: 1px solid var(--border-light);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      width: 100%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn-main { background-color: #ffffff; color: #000000; border: none; }
+    .btn-whatsapp { background-color: #128c7e; color: #ffffff; border: none; margin-top: 10px; }
+    .btn-subtle {
+      background-color: transparent;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    /* PESTAÑA 1: VENTA */
+    .top-charge-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .top-charge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .top-charge-header span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .top-charge-header strong {
+      font-size: 1.6rem;
+      color: #ffffff;
+      font-weight: 800;
+    }
+
+    .change-calc-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.3fr;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-color);
+      align-items: center;
+    }
+
+    .change-display {
+      text-align: right;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .top-items-breakdown {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-color);
+      max-height: 80px;
+      overflow-y: auto;
+      font-size: 0.78rem;
+    }
+
+    .top-item-chip {
+      display: flex;
+      justify-content: space-between;
+      color: #cccccc;
+      padding: 2px 0;
+    }
+
+    .compact-item {
+      background-color: var(--bg-surface);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .compact-row-1 {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+
+    .compact-row-2 {
+      display: grid;
+      grid-template-columns: auto 1fr auto 1.2fr auto 1.4fr;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .btn-step {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-weight: 900;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .btn-step:active { background-color: #333333; }
+
+    .compact-subtotal {
+      text-align: right;
+      font-weight: 700;
+      color: #ffffff;
+      font-size: 0.95rem;
+    }
+
+    .btn-icon-del {
+      background: transparent;
+      color: #ff5252;
+      border: 1px solid #4a1f1f;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* HISTORIAL DESPLEGABLE */
+    .sale-history-item {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      overflow: hidden;
+    }
+
+    .sale-history-header {
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sale-history-details {
+      display: none;
+      padding: 8px 10px 10px 10px;
+      background: #0d0d0d;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.78rem;
+    }
+
+    .detail-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      color: var(--text-muted);
+    }
+    .detail-line span:last-child { color: #ffffff; }
+
+    .btn-cancel-sale {
+      background: transparent;
+      border: 1px solid #7f1d1d;
+      color: #f87171;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-top: 6px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    /* PESTAÑA 2: VENDIDOS */
+    .day-total-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .day-total-banner span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .day-total-banner strong {
+      font-size: 1.4rem;
+      color: #ffffff;
+      font-weight: 800;
+    }
+
+    .summary-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .search-input-box {
+      margin-bottom: 8px;
+    }
+
+    .check-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--bg-black);
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+
+    .check-list-item.checked {
+      opacity: 0.35;
+    }
+
+    .check-list-item.checked .product-info,
+    .check-list-item.checked .product-math-row {
+      text-decoration: line-through;
+    }
+
+    .product-info {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 2px;
+    }
+
+    .product-math-row {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .product-math-row strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .custom-checkbox {
+      width: 22px;
+      height: 22px;
+      border: 1.8px solid #777777;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      color: #000000;
+      background: transparent;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    .check-list-item.checked .custom-checkbox {
+      background-color: #ffffff;
+      border-color: #ffffff;
+    }
+
+    /* PESTAÑA 3: DESGLOSE */
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+    }
+
+    .denom-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1.2fr auto;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .denom-subtotal {
+      text-align: right;
+      font-weight: 600;
+      color: #ffffff;
+      font-size: 0.88rem;
+    }
+
+    .result-box {
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      margin-top: 10px;
+      border: 1px solid var(--border-light);
+      background-color: var(--bg-card);
+    }
+
+    .result-box.balanced { border-color: #4ade80; color: #4ade80; }
+    .result-box.surplus { border-color: #60a5fa; color: #60a5fa; }
+    .result-box.deficit { border-color: #f87171; color: #f87171; }
+
+    .result-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 2px; }
+    .result-diff { font-size: 1.5rem; font-weight: 900; }
+
+    /* MODAL */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      padding: 14px;
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal.active { display: flex; }
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 16px;
+      width: 100%;
+      max-width: 420px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <datalist id="savedProductsList"></datalist>
+
+  <!-- ENCABEZADO -->
+  <header>
+    <div>
+      <div class="header-title" id="sessionTitle">JORNADA EN CURSO</div>
+      <small style="color: var(--text-muted);" id="sessionDate">--/--/----</small>
+    </div>
+    <div class="header-actions">
+      <button onclick="openAdminModal()">⚙️ Opciones</button>
+    </div>
+  </header>
+
+  <!-- PESTAÑAS -->
+  <nav>
+    <button class="nav-btn active" onclick="switchTab('tab-vender')" id="btn-tab-vender">
+      Vender
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-comprobacion')" id="btn-tab-comprobacion">
+      Vendidos
+    </button>
+    <button class="nav-btn" onclick="switchTab('tab-desglose')" id="btn-tab-desglose">
+      Desglose
+    </button>
+  </nav>
+
+  <main>
+    <!-- ==================== PESTAÑA 1: VENDER ==================== -->
+    <div id="tab-vender" class="tab-content active">
+      
+      <!-- APARTADO SUPERIOR CON CALCULADORA DE VUELTO -->
+      <div class="top-charge-box">
+        <div class="top-charge-header">
+          <span>Total a cobrar:</span>
+          <strong id="cartTotalDisplay">$0.00</strong>
+        </div>
+
+        <div class="change-calc-grid">
+          <div>
+            <input type="number" step="any" inputmode="decimal" id="cashGivenInput" placeholder="Paga con..." oninput="calculateChange()">
+          </div>
+          <div class="change-display" id="changeDisplay">
+            <span style="color: var(--text-muted);">Vuelto: $0.00</span>
+          </div>
+        </div>
+
+        <div class="top-items-breakdown" id="topItemsBreakdown">
+          <span style="color: var(--text-muted); font-size: 0.75rem;">Agrega productos para calcular...</span>
+        </div>
+      </div>
+
+      <!-- FORMULARIO DE PRODUCTOS (CON BOTONES + / -) -->
+      <div class="card">
+        <div class="card-title">
+          <span>Productos</span>
+          <button class="btn-subtle" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 6px;" onclick="addCartItem()">+ Añadir Línea</button>
+        </div>
+
+        <div id="cartItemsList"></div>
+
+        <button class="btn btn-main" onclick="commitSale()">💾 Guardar Venta</button>
+      </div>
+
+      <!-- HISTORIAL DE VENTAS CON BOTÓN ANULAR -->
+      <div class="card">
+        <div class="card-title">
+          <span>Ventas Realizadas (<span id="salesCount">0</span>)</span>
+        </div>
+        <div id="salesAccordionList">
+          <div style="font-size: 0.8rem; color: var(--text-muted); padding: 4px 0;">Sin ventas registradas en esta jornada.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PESTAÑA 2: PRODUCTOS VENDIDOS ==================== -->
+    <div id="tab-comprobacion" class="tab-content">
+      
+      <div class="day-total-banner">
+        <span>Total Ventas de la Jornada:</span>
+        <strong id="dayTotalSum">$0.00</strong>
+      </div>
+
+      <div class="search-input-box">
+        <input type="text" id="inventorySearch" placeholder="🔍 Buscar producto en la lista..." oninput="renderInventoryCheck()">
+      </div>
+
+      <div class="summary-box">
+        <span>Progreso de comprobación:</span>
+        <span id="checkProgress" style="color: #ffffff; font-weight: 700;">0 / 0</span>
+      </div>
+
+      <div id="inventoryCheckList"></div>
+    </div>
+
+    <!-- ==================== PESTAÑA 3: DESGLOSE ==================== -->
+    <div id="tab-desglose" class="tab-content">
+      
+      <!-- 1. VENTA TOTAL -->
+      <div class="card">
+        <div class="card-title">
+          <span>1. Venta Total</span>
+          <button class="btn-subtle" style="font-size: 0.7rem; padding: 3px 6px; border-radius: 6px;" onclick="copySalesFromTab1()">Copiar de Ventas</button>
+        </div>
+        <div>
+          <input type="number" step="any" inputmode="decimal" id="manualTotalSales" placeholder="0.00" oninput="calculateBreakdown()" style="font-size: 1.2rem; font-weight: 700;">
+        </div>
+      </div>
+
+      <!-- 2. DESCUENTOS Y RESTAS -->
+      <div class="card">
+        <div class="card-title">2. Descuentos</div>
+        
+        <!-- Salario -->
+        <div style="margin-bottom: 8px;">
+          <label style="font-size: 0.75rem; color: var(--text-muted);">Salario</label>
+          <input type="number" step="any" inputmode="decimal" id="expSalary" placeholder="0.00" oninput="calculateBreakdown()">
+        </div>
+
+        <!-- Dólar x Multiplicador -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;">
+          <div style="font-weight: 700; font-size: 0.8rem; color: #ffffff; margin-bottom: 4px;">Dólar (Cantidad × Multiplicador)</div>
+          <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center;">
+            <div>
+              <label style="font-size: 0.7rem; color: var(--text-muted);">Cantidad USD</label>
+              <input type="number" step="any" inputmode="decimal" id="expUsdAmount" placeholder="Ej. 5" oninput="calculateBreakdown()">
+            </div>
+            <span style="font-size: 1.1rem; color: var(--text-muted); padding-top: 10px;">×</span>
+            <div>
+              <label style="font-size: 0.7rem; color: var(--text-muted);">Multiplicador</label>
+              <input type="number" step="any" inputmode="decimal" id="expUsdRate" placeholder="Ej. 350" oninput="calculateBreakdown()">
+            </div>
+          </div>
+          <div style="text-align: right; font-weight: 600; color: #cccccc; margin-top: 4px; font-size: 0.8rem;">
+            Total a restar: <span id="usdTotalCalculatedDisplay">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Transferencia con Porcentaje (Muestra la suma del +% pero solo resta el base) -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;">
+          <div style="font-weight: 700; font-size: 0.8rem; color: #ffffff; margin-bottom: 4px;">Transferencia (+ % Recargo)</div>
+          <div style="display: grid; grid-template-columns: 1.2fr auto 1fr; gap: 6px; align-items: center;">
+            <div>
+              <label style="font-size: 0.7rem; color: var(--text-muted);">Monto Base ($)</label>
+              <input type="number" step="any" inputmode="decimal" id="expTransferBase" placeholder="Ej. 2000" oninput="calculateBreakdown()">
+            </div>
+            <span style="font-size: 1.1rem; color: var(--text-muted); padding-top: 10px;">+</span>
+            <div>
+              <label style="font-size: 0.7rem; color: var(--text-muted);">% Recargo</label>
+              <input type="number" step="any" inputmode="decimal" id="expTransferPct" placeholder="Ej. 20" oninput="calculateBreakdown()">
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.8rem; padding-top: 4px; border-top: 1px dashed var(--border-color);">
+            <span style="color: #8e8e93;">Cobrado (+%): <strong id="transferTotalWithPctDisplay" style="color: #60a5fa;">$0.00</strong></span>
+            <span style="color: #8e8e93;">Resta en caja: <strong id="transferDeductedDisplay" style="color: #ffffff;">$0.00</strong></span>
+          </div>
+        </div>
+
+        <!-- Resumen de descuentos -->
+        <div class="stat-row" style="border-top: 1px dashed var(--border-color); padding-top: 8px;">
+          <span style="color: var(--text-muted);">Total Descuentos:</span>
+          <strong id="breakdownTotalExpenses">-$0.00</strong>
+        </div>
+        <div class="stat-row">
+          <span style="font-weight: 700;">DINERO NETO ESPERADO:</span>
+          <strong style="color: #ffffff; font-size: 1.2rem;" id="breakdownNetExpected">$0.00</strong>
+        </div>
+      </div>
+
+      <!-- 3. CONTEO DE BILLETES -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. Conteo de Billetes</span>
+          <button class="btn-subtle" style="padding: 3px 6px; font-size: 0.75rem; border-radius: 6px;" onclick="addDenominationAtStart()">+ Denominación</button>
+        </div>
+        <div id="denominationsList"></div>
+
+        <div class="stat-row" style="margin-top: 8px; border-top: 1px dashed var(--border-color); padding-top: 8px;">
+          <span>TOTAL CONTADO:</span>
+          <strong style="color: #ffffff; font-size: 1.2rem;" id="cashCountedTotal">$0.00</strong>
+        </div>
+      </div>
+
+      <!-- 4. COMPARACIÓN FINAL -->
+      <div id="reconciliationBox" class="result-box balanced">
+        <div class="result-title" id="reconciliationTitle">CAJA CUADRADA</div>
+        <div class="result-diff" id="reconciliationDiff">$0.00</div>
+        <p style="margin-top: 4px; font-size: 0.8rem; color: var(--text-muted);" id="reconciliationDetail">Esperado: $0.00 | Contado: $0.00</p>
+      </div>
+
+      <button class="btn btn-whatsapp" onclick="shareBreakdownWhatsApp()">
+        📲 Enviar Reporte por WhatsApp
+      </button>
+    </div>
+  </main>
+
+  <!-- MODAL: HISTORIAL Y AJUSTES -->
+  <div class="modal" id="adminModal">
+    <div class="modal-card">
+      <div class="card-title">
+        <span>Gestión de Jornadas</span>
+        <button class="btn-subtle" onclick="closeAdminModal()">✕</button>
+      </div>
+
+      <button class="btn btn-main" style="margin-bottom: 8px;" onclick="startNewSession()">🏁 Iniciar Nueva Jornada</button>
+      <small style="display:block; color: var(--text-muted); margin-bottom: 14px; font-size: 0.75rem;">
+        Archiva la jornada actual en el historial e inicia una limpia sin borrar datos pasados.
+      </small>
+
+      <button class="btn" style="margin-bottom: 6px;" onclick="exportBackup()">📥 Descargar Copia</button>
+      <input type="file" id="importInput" style="display:none;" onchange="importBackup(event)" accept=".json">
+      <button class="btn" style="margin-bottom: 14px;" onclick="document.getElementById('importInput').click()">📤 Restaurar Copia</button>
+
+      <div style="font-weight: 700; margin-bottom: 6px; font-size: 0.85rem;">Historial de Jornadas Anteriores</div>
+      <div id="historyList" style="max-height: 180px; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       BASE DE DATOS Y PERSISTENCIA (OFFLINE)
+       ========================================================= */
+    const STORAGE_KEY = 'control_ventas_db_v8';
+
+    const DEFAULT_DENOMS = [
+      { val: 1000, count: 0 },
+      { val: 500, count: 0 },
+      { val: 200, count: 0 },
+      { val: 100, count: 0 },
+      { val: 50, count: 0 },
+      { val: 20, count: 0 },
+      { val: 10, count: 0 },
+      { val: 5, count: 0 }
+    ];
+
+    let db = {
+      currentSession: {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        sales: [],
+        checkedProducts: {},
+        expenses: { manualSales: 0, salary: 0, usdAmount: 0, usdRate: 0, transferBase: 0, transferPct: 0 },
+        denominations: JSON.parse(JSON.stringify(DEFAULT_DENOMS))
+      },
+      productCatalog: {},
+      history: []
+    };
+
+    let activeCart = [];
+
+    function loadDatabase() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        try {
+          db = JSON.parse(data);
+          if (!db.productCatalog) db.productCatalog = {};
+          if (!db.currentSession.expenses) {
+            db.currentSession.expenses = { manualSales: 0, salary: 0, usdAmount: 0, usdRate: 0, transferBase: 0, transferPct: 0 };
+          }
+          if (!db.currentSession.denominations || db.currentSession.denominations.length === 0) {
+            db.currentSession.denominations = JSON.parse(JSON.stringify(DEFAULT_DENOMS));
+          }
+        } catch (e) {
+          console.error('Error al cargar datos:', e);
+        }
+      }
+      saveDatabase();
+      updateDatalist();
+    }
+
+    function saveDatabase() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function updateDatalist() {
+      const datalist = document.getElementById('savedProductsList');
+      datalist.innerHTML = '';
+      Object.keys(db.productCatalog || {}).sort().forEach(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        datalist.appendChild(option);
+      });
+    }
+
+    /* =========================================================
+       NAVEGACIÓN ENTRE PESTAÑAS
+       ========================================================= */
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById(tabId).classList.add('active');
+      
+      if (tabId === 'tab-vender') document.getElementById('btn-tab-vender').classList.add('active');
+      if (tabId === 'tab-comprobacion') {
+        document.getElementById('btn-tab-comprobacion').classList.add('active');
+        renderInventoryCheck();
+      }
+      if (tabId === 'tab-desglose') {
+        document.getElementById('btn-tab-desglose').classList.add('active');
+        calculateBreakdown();
+      }
+    }
+
+    /* =========================================================
+       PESTAÑA 1: VENDER
+       ========================================================= */
+    function addCartItem(name = '', qty = 1, price = '') {
+      activeCart.push({
+        id: Date.now() + Math.random(),
+        name: name,
+        qty: qty,
+        price: price
+      });
+      renderCart();
+    }
+
+    function stepQty(id, delta) {
+      const item = activeCart.find(i => i.id === id);
+      if (item) {
+        let current = parseFloat(item.qty) || 0;
+        current = Math.max(1, current + delta);
+        item.qty = current;
+        const input = document.getElementById(`qty-input-${id}`);
+        if (input) input.value = current;
+        renderCart(false);
+      }
+    }
+
+    function handleProductNameInput(id, value) {
+      const item = activeCart.find(i => i.id === id);
+      if (!item) return;
+      item.name = value;
+
+      const upper = value.trim().toUpperCase();
+      if (db.productCatalog && db.productCatalog[upper] !== undefined) {
+        if (!item.price || item.priceAutoFilled) {
+          item.price = db.productCatalog[upper];
+          item.priceAutoFilled = true;
+          const priceInput = document.getElementById(`price-input-${id}`);
+          if (priceInput) priceInput.value = item.price;
+        }
+      }
+      renderCart(false);
+    }
+
+    function handlePriceInput(id, value) {
+      const item = activeCart.find(i => i.id === id);
+      if (item) {
+        item.price = value;
+        item.priceAutoFilled = false;
+        renderCart(false);
+      }
+    }
+
+    function handleQtyInput(id, value) {
+      const item = activeCart.find(i => i.id === id);
+      if (item) {
+        item.qty = value;
+        renderCart(false);
+      }
+    }
+
+    function removeCartItem(id) {
+      activeCart = activeCart.filter(i => i.id !== id);
+      renderCart();
+    }
+
+    function calculateCartTotal() {
+      return activeCart.reduce((sum, item) => {
+        const q = parseFloat(item.qty) || 0;
+        const p = parseFloat(item.price) || 0;
+        return sum + (q * p);
+      }, 0);
+    }
+
+    function calculateChange() {
+      const total = calculateCartTotal();
+      const cashGiven = parseFloat(document.getElementById('cashGivenInput').value);
+      const display = document.getElementById('changeDisplay');
+
+      if (isNaN(cashGiven) || cashGiven <= 0) {
+        display.innerHTML = '<span style="color: var(--text-muted);">Vuelto: $0.00</span>';
+        return;
+      }
+
+      const diff = cashGiven - total;
+      if (diff >= 0) {
+        display.innerHTML = `<span style="color: #4ade80;">Vuelto: $${diff.toFixed(2)}</span>`;
+      } else {
+        display.innerHTML = `<span style="color: #f87171;">Faltan: $${Math.abs(diff).toFixed(2)}</span>`;
+      }
+    }
+
+    function renderCart(rebuild = true) {
+      const list = document.getElementById('cartItemsList');
+      if (rebuild) {
+        list.innerHTML = '';
+        activeCart.forEach((item) => {
+          const div = document.createElement('div');
+          div.className = 'compact-item';
+          div.innerHTML = `
+            <div class="compact-row-1">
+              <input type="text" list="savedProductsList" placeholder="Producto" 
+                     value="${item.name}" 
+                     oninput="handleProductNameInput(${item.id}, this.value)">
+              <button class="btn-icon-del" onclick="removeCartItem(${item.id})">✕</button>
+            </div>
+            <div class="compact-row-2">
+              <button class="btn-step" onclick="stepQty(${item.id}, -1)">−</button>
+              <input type="number" step="any" inputmode="decimal" placeholder="Cant." 
+                     id="qty-input-${item.id}"
+                     value="${item.qty}" 
+                     oninput="handleQtyInput(${item.id}, this.value)" style="text-align:center; padding:8px 4px;">
+              <button class="btn-step" onclick="stepQty(${item.id}, 1)">+</button>
+              <input type="number" step="any" inputmode="decimal" placeholder="Precio" 
+                     id="price-input-${item.id}"
+                     value="${item.price}" 
+                     oninput="handlePriceInput(${item.id}, this.value)" style="text-align:right;">
+              <span style="color:var(--text-muted); font-weight:700;">=</span>
+              <div class="compact-subtotal" id="subtotal-${item.id}">
+                $${((parseFloat(item.qty) || 0) * (parseFloat(item.price) || 0)).toFixed(2)}
+              </div>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      } else {
+        activeCart.forEach(item => {
+          const el = document.getElementById(`subtotal-${item.id}`);
+          if (el) {
+            el.innerText = `$${((parseFloat(item.qty) || 0) * (parseFloat(item.price) || 0)).toFixed(2)}`;
+          }
+        });
+      }
+
+      const total = calculateCartTotal();
+      document.getElementById('cartTotalDisplay').innerText = `$${total.toFixed(2)}`;
+
+      const topBreakdown = document.getElementById('topItemsBreakdown');
+      const validItems = activeCart.filter(i => (parseFloat(i.qty) || 0) > 0 && (parseFloat(i.price) || 0) > 0);
+      
+      if (validItems.length === 0) {
+        topBreakdown.innerHTML = '<span style="color: var(--text-muted); font-size: 0.75rem;">Agrega productos para calcular...</span>';
+      } else {
+        topBreakdown.innerHTML = validItems.map(item => {
+          const sub = (parseFloat(item.qty) || 0) * (parseFloat(item.price) || 0);
+          const name = item.name.trim() || 'Producto';
+          return `
+            <div class="top-item-chip">
+              <span>${name} (${item.qty} × $${parseFloat(item.price).toFixed(2)})</span>
+              <strong>$${sub.toFixed(2)}</strong>
+            </div>
+          `;
+        }).join('');
+      }
+
+      calculateChange();
+    }
+
+    function commitSale() {
+      if (activeCart.length === 0) {
+        alert('Debe agregar al menos un producto.');
+        return;
+      }
+
+      const validItems = activeCart.map(item => ({
+        name: (item.name || 'PRODUCTO').trim().toUpperCase(),
+        qty: parseFloat(item.qty) || 0,
+        price: parseFloat(item.price) || 0,
+        total: (parseFloat(item.qty) || 0) * (parseFloat(item.price) || 0)
+      })).filter(i => i.qty > 0 && i.price >= 0);
+
+      if (validItems.length === 0) {
+        alert('Introduzca cantidades y precios válidos.');
+        return;
+      }
+
+      validItems.forEach(item => {
+        if (item.name && item.price > 0) {
+          db.productCatalog[item.name] = item.price;
+        }
+      });
+      updateDatalist();
+
+      const sale = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+        items: validItems,
+        total: validItems.reduce((acc, curr) => acc + curr.total, 0)
+      };
+
+      db.currentSession.sales.push(sale);
+      saveDatabase();
+
+      activeCart = [];
+      document.getElementById('cashGivenInput').value = '';
+      addCartItem();
+      renderSalesAccordion();
+      renderTotalDayBanner();
+    }
+
+    function toggleSaleDetail(id) {
+      const el = document.getElementById(`sale-details-${id}`);
+      const arrow = document.getElementById(`sale-arrow-${id}`);
+      if (!el) return;
+
+      const isHidden = window.getComputedStyle(el).display === 'none';
+      el.style.display = isHidden ? 'block' : 'none';
+      if (arrow) arrow.innerText = isHidden ? '▲' : '▼';
+    }
+
+    function cancelSale(saleId) {
+      const sale = db.currentSession.sales.find(s => s.id === saleId);
+      if (!sale) return;
+
+      const confirmDel = confirm(`¿Deseas ANULAR y ELIMINAR esta venta de $${sale.total.toFixed(2)}?\n\nLos productos se descontarán automáticamente del total y de la mercancía vendida.`);
+      if (!confirmDel) return;
+
+      db.currentSession.sales = db.currentSession.sales.filter(s => s.id !== saleId);
+      saveDatabase();
+
+      renderSalesAccordion();
+      renderTotalDayBanner();
+      alert('Venta anulada correctamente.');
+    }
+
+    function renderSalesAccordion() {
+      const sales = db.currentSession.sales;
+      document.getElementById('salesCount').innerText = sales.length;
+
+      const listEl = document.getElementById('salesAccordionList');
+      if (sales.length === 0) {
+        listEl.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted); padding: 4px 0;">Sin ventas registradas en esta jornada.</div>';
+        return;
+      }
+
+      listEl.innerHTML = sales.slice().reverse().map((s, idx) => {
+        const saleNumber = sales.length - idx;
+        const detailsHtml = s.items.map(item => `
+          <div class="detail-line">
+            <span>${item.name} (${item.qty} × $${item.price.toFixed(2)})</span>
+            <span>$${item.total.toFixed(2)}</span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="sale-history-item">
+            <div class="sale-history-header" onclick="toggleSaleDetail(${s.id})">
+              <div>
+                <strong>#${saleNumber}</strong> 
+                <span style="font-size:0.75rem; color:var(--text-muted); margin-left:4px;">[${s.timestamp}]</span>
+                <span style="font-size:0.75rem; color:var(--text-muted); margin-left:4px;">(${s.items.length} productos)</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong style="color:#ffffff;">$${s.total.toFixed(2)}</strong>
+                <span id="sale-arrow-${s.id}" style="font-size:0.7rem; color:var(--text-muted);">▼</span>
+              </div>
+            </div>
+            <div class="sale-history-details" id="sale-details-${s.id}">
+              <div style="font-weight:700; margin-bottom:4px; color:#cccccc;">Desglose de venta:</div>
+              ${detailsHtml}
+              <div class="detail-line" style="border-top:1px dashed var(--border-color); margin-top:4px; padding-top:4px; font-weight:700;">
+                <span>TOTAL:</span>
+                <span style="color:#ffffff;">$${s.total.toFixed(2)}</span>
+              </div>
+              <button class="btn-cancel-sale" onclick="cancelSale(${s.id})">🗑️ Anular esta venta</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================
+       PESTAÑA 2: PRODUCTOS VENDIDOS
+       ========================================================= */
+    function renderTotalDayBanner() {
+      const totalDay = db.currentSession.sales.reduce((a, b) => a + b.total, 0);
+      document.getElementById('dayTotalSum').innerText = `$${totalDay.toFixed(2)}`;
+    }
+
+    function getAggregatedProducts() {
+      const map = {};
+      db.currentSession.sales.forEach(sale => {
+        sale.items.forEach(item => {
+          const key = item.name.toUpperCase();
+          if (!map[key]) {
+            map[key] = { qty: 0, lastPrice: 0, totalMoney: 0 };
+          }
+          map[key].qty += item.qty;
+          map[key].lastPrice = item.price;
+          map[key].totalMoney += item.total;
+        });
+      });
+
+      return Object.keys(map).sort().map(name => {
+        const itemData = map[name];
+        const unitPrice = itemData.lastPrice || db.productCatalog[name] || 0;
+        const total = itemData.qty * unitPrice;
+
+        return {
+          name: name,
+          qty: itemData.qty,
+          price: unitPrice,
+          total: total,
+          checked: !!db.currentSession.checkedProducts[name]
+        };
+      });
+    }
+
+    function toggleCheckProduct(name) {
+      db.currentSession.checkedProducts[name] = !db.currentSession.checkedProducts[name];
+      saveDatabase();
+      renderInventoryCheck();
+    }
+
+    function renderInventoryCheck() {
+      renderTotalDayBanner();
+      const list = document.getElementById('inventoryCheckList');
+      const allAggregated = getAggregatedProducts();
+      const query = (document.getElementById('inventorySearch').value || '').trim().toUpperCase();
+
+      const filtered = query 
+        ? allAggregated.filter(item => item.name.includes(query))
+        : allAggregated;
+
+      list.innerHTML = '';
+
+      if (allAggregated.length === 0) {
+        list.innerHTML = `
+          <div style="text-align:center; padding:30px; color:var(--text-muted); font-size:0.85rem;">
+            No hay productos vendidos todavía.
+          </div>
+        `;
+        document.getElementById('checkProgress').innerText = '0 / 0';
+        return;
+      }
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div style="text-align:center; padding:20px; color:var(--text-muted); font-size:0.85rem;">
+            No se encontró ningún producto con "${query}".
+          </div>
+        `;
+      } else {
+        filtered.forEach(item => {
+          const row = document.createElement('div');
+          row.className = `check-list-item ${item.checked ? 'checked' : ''}`;
+          row.onclick = () => toggleCheckProduct(item.name);
+          row.innerHTML = `
+            <div>
+              <div class="product-info">${item.name}</div>
+              <div class="product-math-row">
+                <span>${item.qty} ${item.qty === 1 ? 'unidad' : 'unidades'} × $${item.price.toFixed(2)} = </span>
+                <strong>$${item.total.toFixed(2)}</strong>
+              </div>
+            </div>
+            <div class="custom-checkbox">
+              ${item.checked ? '✓' : ''}
+            </div>
+          `;
+          list.appendChild(row);
+        });
+      }
+
+      const totalItems = allAggregated.length;
+      const checkedCount = allAggregated.filter(i => i.checked).length;
+      const remaining = totalItems - checkedCount;
+      document.getElementById('checkProgress').innerText = 
+        `${checkedCount} de ${totalItems} (Faltan ${remaining})`;
+    }
+
+    /* =========================================================
+       PESTAÑA 3: DESGLOSE & BILLETES & WHATSAPP
+       ========================================================= */
+    function copySalesFromTab1() {
+      const totalFromTab1 = db.currentSession.sales.reduce((sum, s) => sum + s.total, 0);
+      document.getElementById('manualTotalSales').value = totalFromTab1;
+      calculateBreakdown();
+    }
+
+    function renderDenominations() {
+      const container = document.getElementById('denominationsList');
+      container.innerHTML = '';
+
+      db.currentSession.denominations.forEach((d, idx) => {
+        const row = document.createElement('div');
+        row.className = 'denom-row';
+        row.innerHTML = `
+          <input type="number" step="any" inputmode="decimal" value="${d.val}" 
+                 onchange="updateDenomVal(${idx}, this.value)" style="padding:6px; font-weight:700;">
+          <input type="number" min="0" inputmode="numeric" placeholder="Cant." value="${d.count || ''}" 
+                 oninput="updateDenomCount(${idx}, this.value)" style="padding:6px; text-align:center;">
+          <div class="denom-subtotal">$${((parseFloat(d.val) || 0) * (parseInt(d.count) || 0)).toFixed(2)}</div>
+          <button class="btn-icon-del" style="padding:4px 6px;" onclick="removeDenomination(${idx})">✕</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function addDenominationAtStart() {
+      db.currentSession.denominations.unshift({ val: '', count: 0 });
+      saveDatabase();
+      renderDenominations();
+      calculateBreakdown();
+    }
+
+    function removeDenomination(index) {
+      db.currentSession.denominations.splice(index, 1);
+      saveDatabase();
+      renderDenominations();
+      calculateBreakdown();
+    }
+
+    function updateDenomVal(index, val) {
+      db.currentSession.denominations[index].val = parseFloat(val) || 0;
+      saveDatabase();
+      renderDenominations();
+      calculateBreakdown();
+    }
+
+    function updateDenomCount(index, count) {
+      db.currentSession.denominations[index].count = parseInt(count) || 0;
+      saveDatabase();
+      calculateBreakdown();
+      renderDenominations();
+    }
+
+    function calculateBreakdown() {
+      const manualSales = parseFloat(document.getElementById('manualTotalSales').value) || 0;
+      const salary = parseFloat(document.getElementById('expSalary').value) || 0;
+      
+      // Dólares
+      const usdAmount = parseFloat(document.getElementById('expUsdAmount').value) || 0;
+      const usdRate = parseFloat(document.getElementById('expUsdRate').value) || 0;
+      const usdTotalCalculated = usdAmount * usdRate;
+      document.getElementById('usdTotalCalculatedDisplay').innerText = `$${usdTotalCalculated.toFixed(2)}`;
+
+      // Transferencia con % (Muestra total transferido, pero solo descuenta el monto base)
+      const transferBase = parseFloat(document.getElementById('expTransferBase').value) || 0;
+      const transferPct = parseFloat(document.getElementById('expTransferPct').value) || 0;
+      const transferTotalWithPct = transferBase + (transferBase * (transferPct / 100));
+
+      document.getElementById('transferTotalWithPctDisplay').innerText = `$${transferTotalWithPct.toFixed(2)}`;
+      document.getElementById('transferDeductedDisplay').innerText = `-$${transferBase.toFixed(2)}`;
+
+      // Guardar en sesión
+      db.currentSession.expenses = { 
+        manualSales, 
+        salary, 
+        usdAmount, 
+        usdRate, 
+        transferBase, 
+        transferPct 
+      };
+      saveDatabase();
+
+      // Total Descuentos: salario + dólares + SOLO EL MONTO BASE DE TRANSFERENCIA
+      const totalExpenses = salary + usdTotalCalculated + transferBase;
+      document.getElementById('breakdownTotalExpenses').innerText = `-$${totalExpenses.toFixed(2)}`;
+
+      // Dinero Neto en Efectivo esperado en caja
+      const netExpected = manualSales - totalExpenses;
+      document.getElementById('breakdownNetExpected').innerText = `$${netExpected.toFixed(2)}`;
+
+      // Conteo de billetes
+      const totalCounted = db.currentSession.denominations.reduce((acc, curr) => {
+        return acc + ((parseFloat(curr.val) || 0) * (parseInt(curr.count) || 0));
+      }, 0);
+      document.getElementById('cashCountedTotal').innerText = `$${totalCounted.toFixed(2)}`;
+
+      // Comparación y cuadre
+      const diff = totalCounted - netExpected;
+      const diffAbs = Math.abs(diff);
+
+      const box = document.getElementById('reconciliationBox');
+      const title = document.getElementById('reconciliationTitle');
+      const diffText = document.getElementById('reconciliationDiff');
+      const detail = document.getElementById('reconciliationDetail');
+
+      detail.innerText = `Esperado: $${netExpected.toFixed(2)} | Contado: $${totalCounted.toFixed(2)}`;
+
+      box.className = 'result-box';
+      if (Math.abs(diff) < 0.01) {
+        box.classList.add('balanced');
+        title.innerText = 'CAJA CUADRADA';
+        diffText.innerText = '$0.00';
+      } else if (diff > 0) {
+        box.classList.add('surplus');
+        title.innerText = 'SOBRANTE';
+        diffText.innerText = `+$${diffAbs.toFixed(2)}`;
+      } else {
+        box.classList.add('deficit');
+        title.innerText = 'FALTANTE';
+        diffText.innerText = `-$${diffAbs.toFixed(2)}`;
+      }
+    }
+
+    function shareBreakdownWhatsApp() {
+      const exp = db.currentSession.expenses;
+      const manualSales = parseFloat(document.getElementById('manualTotalSales').value) || 0;
+      const salary = exp.salary || 0;
+      const usdAmount = exp.usdAmount || 0;
+      const usdRate = exp.usdRate || 0;
+      const usdTotal = usdAmount * usdRate;
+      
+      const transferBase = exp.transferBase || 0;
+      const transferPct = exp.transferPct || 0;
+      const transferWithPct = transferBase + (transferBase * (transferPct / 100));
+
+      const totalExpenses = salary + usdTotal + transferBase;
+      const netExpected = manualSales - totalExpenses;
+
+      const totalCounted = db.currentSession.denominations.reduce((acc, curr) => {
+        return acc + ((parseFloat(curr.val) || 0) * (parseInt(curr.count) || 0));
+      }, 0);
+
+      const diff = totalCounted - netExpected;
+      let estadoTexto = "CAJA CUADRADA ✅";
+      if (diff > 0.01) estadoTexto = `SOBRANTE: +$${diff.toFixed(2)} 🔵`;
+      if (diff < -0.01) estadoTexto = `FALTANTE: -$${Math.abs(diff).toFixed(2)} 🔴`;
+
+      let transferLine = `• Transferencia: -$${transferBase.toFixed(2)}`;
+      if (transferPct > 0) {
+        transferLine += ` (Cobrado +${transferPct}%: $${transferWithPct.toFixed(2)})`;
+      }
+
+      const msg = 
+`📊 *REPORTE DE CIERRE - ${db.currentSession.date}*
+━━━━━━━━━━━━━━━━━━
+💰 *Venta Total:* $${manualSales.toFixed(2)}
+
+📉 *Descuentos y Retiradas:*
+• Salario: -$${salary.toFixed(2)}
+• Dólares: -$${usdTotal.toFixed(2)} (${usdAmount} USD × ${usdRate})
+${transferLine}
+*Total Descuentos (Resta de caja):* -$${totalExpenses.toFixed(2)}
+
+💵 *Efectivo Esperado:* $${netExpected.toFixed(2)}
+🧾 *Efectivo Contado:* $${totalCounted.toFixed(2)}
+━━━━━━━━━━━━━━━━━━
+📌 *ESTADO:* ${estadoTexto}`;
+
+      navigator.clipboard?.writeText(msg).catch(() => {});
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    /* =========================================================
+       HISTORIAL Y REINICIO
+       ========================================================= */
+    function startNewSession() {
+      const confirmAction = confirm("¿Deseas cerrar la jornada actual y comenzar una nueva?\n\nLos datos actuales se guardarán en el Historial.");
+      if (!confirmAction) return;
+
+      const manualSales = parseFloat(document.getElementById('manualTotalSales').value) || 0;
+      const exp = db.currentSession.expenses;
+      const totalExp = (exp.salary || 0) + ((exp.usdAmount || 0) * (exp.usdRate || 0)) + (exp.transferBase || 0);
+
+      db.history.unshift({
+        id: db.currentSession.id,
+        date: db.currentSession.date,
+        totalSales: manualSales,
+        netExpected: manualSales - totalExp,
+        salesCount: db.currentSession.sales.length,
+        fullSession: JSON.parse(JSON.stringify(db.currentSession))
+      });
+
+      db.currentSession = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        sales: [],
+        checkedProducts: {},
+        expenses: { manualSales: 0, salary: 0, usdAmount: 0, usdRate: 0, transferBase: 0, transferPct: 0 },
+        denominations: JSON.parse(JSON.stringify(DEFAULT_DENOMS))
+      };
+
+      saveDatabase();
+      initUI();
+      closeAdminModal();
+      switchTab('tab-vender');
+      alert('Nueva jornada iniciada con éxito.');
+    }
+
+    function openAdminModal() {
+      renderHistoryList();
+      document.getElementById('adminModal').classList.add('active');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.remove('active');
+    }
+
+    function renderHistoryList() {
+      const el = document.getElementById('historyList');
+      if (db.history.length === 0) {
+        el.innerHTML = '<div style="color:var(--text-muted); font-size:0.8rem;">No hay jornadas archivadas.</div>';
+        return;
+      }
+
+      el.innerHTML = db.history.map(h => `
+        <div style="background:var(--bg-surface); padding:8px 10px; border-radius:8px; margin-bottom:6px; font-size:0.8rem; border:1px solid var(--border-color);">
+          <div style="display:flex; justify-content:space-between; font-weight:700;">
+            <span>Jornada: ${h.date}</span>
+            <span>Venta: $${h.totalSales.toFixed(2)}</span>
+          </div>
+          <div style="color:var(--text-muted); font-size:0.75rem; margin-top:2px;">
+            Ventas: ${h.salesCount} | Neto Esperado: $${h.netExpected.toFixed(2)}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function exportBackup() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `Ventas_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed.currentSession) {
+            db = parsed;
+            saveDatabase();
+            initUI();
+            alert('Copia de seguridad restaurada correctamente.');
+            closeAdminModal();
+          } else {
+            alert('El archivo no contiene un formato válido.');
+          }
+        } catch (err) {
+          alert('Error al leer el archivo JSON.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* =========================================================
+       INICIALIZACIÓN
+       ========================================================= */
+    function initUI() {
+      document.getElementById('sessionDate').innerText = db.currentSession.date;
+      
+      const exp = db.currentSession.expenses || {};
+      document.getElementById('manualTotalSales').value = exp.manualSales || '';
+      document.getElementById('expSalary').value = exp.salary || '';
+      document.getElementById('expUsdAmount').value = exp.usdAmount || '';
+      document.getElementById('expUsdRate').value = exp.usdRate || '';
+      
+      document.getElementById('expTransferBase').value = exp.transferBase || '';
+      document.getElementById('expTransferPct').value = exp.transferPct || '';
+
+      activeCart = [];
+      addCartItem();
+      renderSalesAccordion();
+      renderTotalDayBanner();
+      renderDenominations();
+      calculateBreakdown();
+      updateDatalist();
+    }
+
+    window.onload = function() {
+      loadDatabase();
+      initUI();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Black Box</string>
+    <string name="header_title">BLACK BOX</string>
+    <string name="options_button">Opciones</string>
+    <string name="tab_sell">Vender</string>
+    <string name="tab_sold">Vendidos</string>
+    <string name="tab_breakdown">Desglose</string>
+    <string name="cd_options">Abrir opciones y gestión de jornadas</string>
+    <string name="cd_delete_line">Eliminar línea de producto</string>
+    <string name="cd_decrease_qty">Disminuir cantidad</string>
+    <string name="cd_increase_qty">Aumentar cantidad</string>
+    <string name="cd_expand_sale">Expandir detalle de venta</string>
+    <string name="cd_collapse_sale">Contraer detalle de venta</string>
+    <string name="cd_delete_denomination">Eliminar denominación</string>
+    <string name="cd_close_dialog">Cerrar</string>
+    <string name="cd_check_product">Marcar producto como comprobado</string>
+    <string name="cd_toggle_shift">Cambiar turno entre día y noche</string>
+    <string name="cd_view_session_detail">Ver detalle de jornada archivada</string>
+    <string name="cd_delete_transfer">Eliminar transferencia</string>
+    <string name="cd_delete_extra_deduction">Eliminar gasto o resta</string>
+    <string name="cd_edit_date">Editar fecha de la jornada</string>
+    <string name="cd_edit_worker">Editar nombre del dependiente</string>
+    <string name="cd_toggle_theme">Cambiar entre modo claro y oscuro</string>
+    <string name="cd_manage_catalog">Gestionar catálogo de productos guardados</string>
+    <string name="cd_cancel_sale_item">Anular producto de la venta</string>
+    <string name="cd_share_apk">Compartir archivo APK de la aplicación</string>
+    <string name="cd_language">Cambiar idioma de la aplicación</string>
+    <string name="cd_app_logo">Logotipo de la aplicación Black Box</string>
+    <string name="cd_delete_sale_quick">Eliminar venta registrada</string>
+    <string name="cd_delete_archived_session">Eliminar jornada del historial</string>
+    <string name="cd_toggle_pin_visibility">Mostrar u ocultar clave maestra</string>
+    <string name="cd_paste_code">Pegar código desde el portapapeles</string>
+</resources>

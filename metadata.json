@@ -1,0 +1,6 @@
+{
+  "name": "Black Box",
+  "description": "Punto de venta y control de caja offline de KS Allens estudio para registrar ventas, verificar inventario vendido y realizar desglose de efectivo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
