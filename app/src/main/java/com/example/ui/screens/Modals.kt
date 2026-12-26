@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -124,7 +126,9 @@ fun AdminModalDialog(
     onImportBackup: () -> Unit,
     onOpenHistoryDetail: (Long) -> Unit,
     onDeleteHistorySession: (Long) -> Unit,
-    onOpenOwnerGenerator: () -> Unit
+    onOpenOwnerGenerator: () -> Unit,
+    userEmail: String = "",
+    onSignOut: () -> Unit = {}
 ) {
     BackHandler(onBack = onDismiss)
     var showConfirmNewSession by remember { mutableStateOf(false) }
@@ -462,7 +466,11 @@ fun AdminModalDialog(
                                 val expDateStr = licenseStatus.expiresAtMillis?.let {
                                     LicenseManager.formatExpiryDate(it)
                                 } ?: "--/--/----"
-                                strings.licenseQuarterlyLabel(licenseStatus.daysRemaining ?: 0, expDateStr)
+                                strings.licensePlanLabel(
+                                    planDisplayLabel(licenseStatus.type, strings),
+                                    licenseStatus.daysRemaining ?: 0,
+                                    expDateStr
+                                )
                             }
                             Text(
                                 text = licenseDetail,
@@ -474,6 +482,66 @@ fun AdminModalDialog(
                                     text = strings.licenseDeviceCodeLabel(licenseStatus.formattedDeviceCode),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (userEmail.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountCircle,
+                                contentDescription = null,
+                                tint = colors.success,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = userEmail,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = strings.verifiedAccountBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.success
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onDismiss()
+                                    onSignOut()
+                                },
+                                modifier = Modifier.testTag("admin_sign_out_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                    contentDescription = stringResource(R.string.cd_sign_out),
+                                    tint = colors.deficit,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = strings.signOutButton,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.deficit
                                 )
                             }
                         }

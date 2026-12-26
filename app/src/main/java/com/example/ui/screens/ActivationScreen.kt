@@ -28,6 +28,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -36,8 +40,11 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +77,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,21 +85,34 @@ import com.example.R
 import com.example.data.license.ActivationResult
 import com.example.data.license.LicenseManager
 import com.example.data.license.LicenseStatus
+import com.example.data.license.LicenseType
+import com.example.data.remote.LicenseRequest
+import com.example.data.remote.LicenseRequestStatus
 import com.example.ui.components.DashedCodeVisualTransformation
 import com.example.ui.components.PosPrimaryButton
 import com.example.ui.components.PosSubtleButton
 import com.example.ui.components.monoNumericStyle
+import com.example.ui.theme.AppStrings
 import com.example.ui.theme.appStrings
 import com.example.ui.theme.posColors
 
 @Composable
 fun ActivationScreen(
     licenseStatus: LicenseStatus,
+    userEmail: String,
+    deviceModel: String,
+    cloudRequest: LicenseRequest?,
+    isCloudSyncing: Boolean,
+    cloudError: String?,
+    isActivating: Boolean,
     isDarkTheme: Boolean,
     language: String,
     onToggleTheme: () -> Unit,
     onSelectLanguage: (String) -> Unit,
-    onActivateKey: (String) -> ActivationResult,
+    onActivateKey: (String, (ActivationResult) -> Unit) -> Unit,
+    onRetryCloudSync: () -> Unit,
+    onRequestRenewal: () -> Unit,
+    onSignOut: () -> Unit,
     onCopyDeviceCode: (String) -> Unit,
     onShareDeviceCode: (String) -> Unit,
     onOpenOwnerGenerator: () -> Unit,
@@ -107,24 +129,28 @@ fun ActivationScreen(
     val bgColor = MaterialTheme.colorScheme.background
 
     val tryActivate: () -> Unit = {
-        when (val result = onActivateKey(keyInput)) {
-            is ActivationResult.Success -> {
-                errorMessage = null
-            }
-            ActivationResult.InvalidFormat -> {
-                errorMessage = strings.activationErrorFormat
-            }
-            ActivationResult.AlreadyUsed -> {
-                errorMessage = strings.activationErrorUsed
-            }
-            ActivationResult.InvalidKey -> {
-                errorMessage = strings.activationErrorInvalid
-            }
-            ActivationResult.KeyExpired -> {
-                errorMessage = strings.activationErrorExpired
-            }
-            is ActivationResult.Locked -> {
-                errorMessage = strings.activationErrorLocked(result.secondsRemaining)
+        if (!isActivating) {
+            onActivateKey(keyInput) { result ->
+                when (result) {
+                    is ActivationResult.Success -> {
+                        errorMessage = null
+                    }
+                    ActivationResult.InvalidFormat -> {
+                        errorMessage = strings.activationErrorFormat
+                    }
+                    ActivationResult.AlreadyUsed -> {
+                        errorMessage = strings.activationErrorUsed
+                    }
+                    ActivationResult.InvalidKey -> {
+                        errorMessage = strings.activationErrorInvalid
+                    }
+                    ActivationResult.KeyExpired -> {
+                        errorMessage = strings.activationErrorExpired
+                    }
+                    is ActivationResult.Locked -> {
+                        errorMessage = strings.activationErrorLocked(result.secondsRemaining)
+                    }
+                }
             }
         }
     }
@@ -214,16 +240,16 @@ fun ActivationScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // App Photo / Launcher Logo
+            // App Photo / Launcher Logo (5 quick taps opens owner panel)
             Surface(
                 shape = RoundedCornerShape(26.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.5.dp, colors.cyan.copy(alpha = 0.5f)),
                 tonalElevation = 6.dp,
                 shadowElevation = 8.dp,
-                modifier = Modifier.size(104.dp)
+                modifier = Modifier.size(96.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_image),
@@ -252,7 +278,7 @@ fun ActivationScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = stringResource(R.string.header_title),
@@ -290,7 +316,210 @@ fun ActivationScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Verified Google Account Chip + Sign Out
+            if (userEmail.isNotBlank()) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, colors.success.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountCircle,
+                            contentDescription = null,
+                            tint = colors.success,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = userEmail,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${strings.verifiedAccountBadge} · $deviceModel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.success,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = onSignOut,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("activation_sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                contentDescription = stringResource(R.string.cd_sign_out),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Live Cloud Sync / Request Status Banner
+            when {
+                isCloudSyncing -> {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.cyan
+                            )
+                            Text(
+                                text = strings.activationVerifyingCloud,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                cloudError != null -> {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.deficit.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, colors.deficit.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = colors.deficit,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = cloudError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.deficit,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onRetryCloudSync) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(strings.activationCloudErrorRetry)
+                            }
+                        }
+                    }
+                }
+
+                cloudRequest?.parsedStatus == LicenseRequestStatus.CODE_ISSUED -> {
+                    val planText = planDisplayLabel(cloudRequest.parsedPlanType, strings)
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.success.copy(alpha = 0.13f),
+                        border = BorderStroke(1.dp, colors.success.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .testTag("cloud_code_issued_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = colors.success,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = strings.activationCloudCodeIssuedTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.success
+                                )
+                                Text(
+                                    text = strings.activationCloudCodeIssuedBody(planText),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                cloudRequest?.parsedStatus == LicenseRequestStatus.PENDING -> {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = colors.cyan.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .testTag("cloud_pending_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudDone,
+                                contentDescription = null,
+                                tint = colors.cyan,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = strings.activationCloudPendingTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.cyan
+                                )
+                                Text(
+                                    text = strings.activationCloudPendingBody,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             // Developer & App Purpose Card
             Surface(
@@ -306,13 +535,8 @@ fun ActivationScreen(
                     if (startIdx >= 0) {
                         append(descText.substring(0, startIdx))
                         withStyle(
-                            SpanStyle(
-                                fontWeight = FontWeight.Bold,
-                                color = colors.cyan
-                            )
-                        ) {
-                            append(authorName)
-                        }
+                            SpanStyle(fontWeight = FontWeight.Bold, color = colors.cyan)
+                        ) { append(authorName) }
                         append(descText.substring(startIdx + authorName.length))
                     } else {
                         append(descText)
@@ -333,9 +557,9 @@ fun ActivationScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Expired banner if a previous 3-month license ran out
+            // Expired banner if a previous timed license ran out
             AnimatedVisibility(visible = licenseStatus.isExpired) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
@@ -345,23 +569,42 @@ fun ActivationScreen(
                         .fillMaxWidth()
                         .padding(bottom = 12.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ErrorOutline,
-                            contentDescription = null,
-                            tint = colors.deficit,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = strings.activationExpiredNotice,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.deficit
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = colors.deficit,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = strings.activationExpiredNotice,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.deficit
+                            )
+                        }
+                        if (cloudRequest != null) {
+                            PosSubtleButton(
+                                onClick = onRequestRenewal,
+                                borderColor = colors.deficit.copy(alpha = 0.6f),
+                                contentColor = colors.deficit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("request_renewal_button")
+                            ) {
+                                Text(
+                                    text = strings.activationRequestRenewalButton,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -443,7 +686,18 @@ fun ActivationScreen(
                         }
 
                         PosSubtleButton(
-                            onClick = { onShareDeviceCode(strings.activationShareDeviceText(formattedDeviceCode)) },
+                            onClick = {
+                                val text = if (userEmail.isNotBlank()) {
+                                    strings.activationShareAccountDeviceText(
+                                        userEmail,
+                                        deviceModel,
+                                        formattedDeviceCode
+                                    )
+                                } else {
+                                    strings.activationShareDeviceText(formattedDeviceCode)
+                                }
+                                onShareDeviceCode(text)
+                            },
                             borderColor = colors.whatsapp.copy(alpha = 0.7f),
                             contentColor = colors.whatsapp,
                             modifier = Modifier
@@ -580,26 +834,41 @@ fun ActivationScreen(
 
                     PosPrimaryButton(
                         onClick = tryActivate,
+                        enabled = !isActivating,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
                             .testTag("activate_license_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LockOpen,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = strings.activateButton,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (isActivating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.activationVerifyingCloud,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.LockOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.activateButton,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     Text(
-                        text = strings.licenseSingleUseNote,
+                        text = strings.activationSingleAccountNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -611,4 +880,12 @@ fun ActivationScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+internal fun planDisplayLabel(plan: LicenseType, strings: AppStrings): String = when (plan) {
+    LicenseType.ONE_MONTH -> strings.planOneMonth
+    LicenseType.THREE_MONTHS -> strings.planThreeMonths
+    LicenseType.ONE_YEAR -> strings.planOneYear
+    LicenseType.LIFETIME -> strings.planLifetime
+    LicenseType.NONE -> strings.planThreeMonths
 }

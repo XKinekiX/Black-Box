@@ -233,10 +233,12 @@ private fun sanitizeDecimalWithCursor(incoming: TextFieldValue): TextFieldValue 
 fun PosPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(
@@ -252,6 +254,7 @@ fun PosPrimaryButton(
 fun PosSubtleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     containerColor: Color = Color.Transparent,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -259,6 +262,7 @@ fun PosSubtleButton(
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, borderColor),

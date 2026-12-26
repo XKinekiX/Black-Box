@@ -18,7 +18,9 @@ import kotlin.math.ceil
 
 enum class LicenseType {
     NONE,
-    QUARTERLY,
+    ONE_MONTH,
+    THREE_MONTHS,
+    ONE_YEAR,
     LIFETIME
 }
 
@@ -100,7 +102,7 @@ class LicenseManager internal constructor(
 
     fun getStatus(nowMillis: Long = System.currentTimeMillis()): LicenseStatus {
         val rawType = prefs.getString(KEY_TYPE, LicenseType.NONE.name) ?: LicenseType.NONE.name
-        val type = runCatching { LicenseType.valueOf(rawType) }.getOrDefault(LicenseType.NONE)
+        val type = parseStoredLicenseType(rawType)
         val boundDevice = prefs.getString(KEY_BOUND_DEVICE, null)
         val activatedAt = prefs.getLong(KEY_ACTIVATED_AT, 0L)
         val expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L)
@@ -134,11 +136,11 @@ class LicenseManager internal constructor(
                 formattedDeviceCode = formattedDeviceCode
             )
 
-            LicenseType.QUARTERLY -> {
+            LicenseType.ONE_MONTH, LicenseType.THREE_MONTHS, LicenseType.ONE_YEAR -> {
                 if (expiresAt <= 0L || effectiveNow >= expiresAt) {
                     LicenseStatus(
                         isActivated = false,
-                        type = LicenseType.QUARTERLY,
+                        type = type,
                         isExpired = true,
                         activatedAtMillis = activatedAt,
                         expiresAtMillis = expiresAt,
@@ -151,7 +153,7 @@ class LicenseManager internal constructor(
                     val days = ceil(millisLeft / DAY_MILLIS.toDouble()).toInt().coerceAtLeast(1)
                     LicenseStatus(
                         isActivated = true,
-                        type = LicenseType.QUARTERLY,
+                        type = type,
                         isExpired = false,
                         activatedAtMillis = activatedAt,
                         expiresAtMillis = expiresAt,
@@ -233,11 +235,12 @@ class LicenseManager internal constructor(
                 resetActivationLock()
                 return ActivationResult.KeyExpired
             }
+            val inferredType = inferTimedPlanType(expiresAt, effectiveNow)
             editor
-                .putString(KEY_TYPE, LicenseType.QUARTERLY.name)
+                .putString(KEY_TYPE, inferredType.name)
                 .putLong(KEY_EXPIRES_AT, expiresAt)
                 .commit()
-            ActivationResult.Success(type = LicenseType.QUARTERLY, expiresAtMillis = expiresAt)
+            ActivationResult.Success(type = inferredType, expiresAtMillis = expiresAt)
         }
     }
 
@@ -297,14 +300,27 @@ class LicenseManager internal constructor(
         isLifetime: Boolean,
         nowMillis: Long = System.currentTimeMillis()
     ): GenerateKeyResult {
+        return generateKeyForPlan(
+            rawDeviceCode = rawDeviceCode,
+            plan = if (isLifetime) LicenseType.LIFETIME else LicenseType.THREE_MONTHS,
+            nowMillis = nowMillis
+        )
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun generateKeyForPlan(
+        rawDeviceCode: String,
+        plan: LicenseType,
+        nowMillis: Long = System.currentTimeMillis()
+    ): GenerateKeyResult {
         val cleanDevice = normalizeCode(rawDeviceCode)
         if (cleanDevice.length != DEVICE_CODE_LENGTH || !isValidAlphabet(cleanDevice)) {
             return GenerateKeyResult.InvalidDeviceCode
         }
         val nonce = nextNonRepeatingNonce(cleanDevice)
-        return generateLicenseForDevice(
+        return generateLicenseForPlan(
             rawDeviceCode = cleanDevice,
-            isLifetime = isLifetime,
+            plan = plan,
             nowMillis = nowMillis,
             nonce = nonce
         )
@@ -451,8 +467,47 @@ class LicenseManager internal constructor(
             }
         }
 
+        fun computeAccountCodeHash(
+            userId: String,
+            rawDeviceCode: String,
+            rawKey: String
+        ): String {
+            val cleanDevice = normalizeCode(rawDeviceCode)
+            val cleanKey = normalizeKey(rawKey)
+            return sha256Hex("$userId|$cleanDevice|$cleanKey")
+        }
+
+        fun getDeviceModelLabel(): String {
+            val brand = Build.BRAND.orEmpty().trim()
+            val model = Build.MODEL.orEmpty().trim()
+            val label = when {
+                brand.isEmpty() && model.isEmpty() -> "Android Device"
+                model.startsWith(brand, ignoreCase = true) -> model
+                else -> "$brand $model".trim()
+            }
+            return label.take(100)
+        }
+
+        fun durationDaysForPlan(plan: LicenseType): Long = when (plan) {
+            LicenseType.ONE_MONTH -> 30L
+            LicenseType.THREE_MONTHS -> 90L
+            LicenseType.ONE_YEAR -> 365L
+            LicenseType.LIFETIME, LicenseType.NONE -> 0L
+        }
+
+        fun previewExpiryMillisForPlan(
+            plan: LicenseType,
+            nowMillis: Long = System.currentTimeMillis()
+        ): Long? {
+            return when (plan) {
+                LicenseType.LIFETIME, LicenseType.NONE -> null
+                LicenseType.ONE_MONTH, LicenseType.THREE_MONTHS, LicenseType.ONE_YEAR ->
+                    decodeExpiryMillis(computeDayOffsetForPlan(plan, nowMillis))
+            }
+        }
+
         fun previewQuarterlyExpiryMillis(nowMillis: Long = System.currentTimeMillis()): Long {
-            return decodeExpiryMillis(computeQuarterlyDayOffset(nowMillis))
+            return decodeExpiryMillis(computeDayOffsetForPlan(LicenseType.THREE_MONTHS, nowMillis))
         }
 
         fun formatExpiryDate(expiresAtMillis: Long): String {
@@ -468,15 +523,30 @@ class LicenseManager internal constructor(
             nowMillis: Long = System.currentTimeMillis(),
             nonce: Int = secureRandom.nextInt(NONCE_SPACE)
         ): GenerateKeyResult {
+            return generateLicenseForPlan(
+                rawDeviceCode = rawDeviceCode,
+                plan = if (isLifetime) LicenseType.LIFETIME else LicenseType.THREE_MONTHS,
+                nowMillis = nowMillis,
+                nonce = nonce
+            )
+        }
+
+        fun generateLicenseForPlan(
+            rawDeviceCode: String,
+            plan: LicenseType,
+            nowMillis: Long = System.currentTimeMillis(),
+            nonce: Int = secureRandom.nextInt(NONCE_SPACE)
+        ): GenerateKeyResult {
             val cleanDevice = normalizeCode(rawDeviceCode)
             if (cleanDevice.length != DEVICE_CODE_LENGTH || !isValidAlphabet(cleanDevice)) {
                 return GenerateKeyResult.InvalidDeviceCode
             }
 
-            val expiryPayload = if (isLifetime) {
+            val resolvedPlan = if (plan == LicenseType.NONE) LicenseType.ONE_MONTH else plan
+            val expiryPayload = if (resolvedPlan == LicenseType.LIFETIME) {
                 PAYLOAD_LIFETIME
             } else {
-                computeQuarterlyDayOffset(nowMillis)
+                computeDayOffsetForPlan(resolvedPlan, nowMillis)
             }
             val cleanNonce = nonce and NONCE_MASK
             val header24 = ((expiryPayload and EXPIRY_MASK) shl NONCE_BITS) or cleanNonce
@@ -486,14 +556,18 @@ class LicenseManager internal constructor(
             val packed60 = (maskedHeader24.toLong() shl 36) or (tag36 and TAG_MASK_36)
             val rawKey = encode60Bits(packed60)
 
-            val expiresAt = if (isLifetime) null else decodeExpiryMillis(expiryPayload)
+            val expiresAt = if (resolvedPlan == LicenseType.LIFETIME) {
+                null
+            } else {
+                decodeExpiryMillis(expiryPayload)
+            }
             return GenerateKeyResult.Success(
                 GeneratedLicense(
                     deviceCode = cleanDevice,
                     formattedDeviceCode = formatDeviceCode(cleanDevice),
                     key = rawKey,
                     formattedKey = formatLicenseKey(rawKey),
-                    type = if (isLifetime) LicenseType.LIFETIME else LicenseType.QUARTERLY,
+                    type = resolvedPlan,
                     expiresAtMillis = expiresAt
                 )
             )
@@ -539,10 +613,32 @@ class LicenseManager internal constructor(
             return value.all { ALPHABET.indexOf(it) >= 0 }
         }
 
-        private fun computeQuarterlyDayOffset(nowMillis: Long): Int {
+        private fun parseStoredLicenseType(raw: String): LicenseType = when (raw) {
+            LicenseType.ONE_MONTH.name -> LicenseType.ONE_MONTH
+            LicenseType.THREE_MONTHS.name, "QUARTERLY" -> LicenseType.THREE_MONTHS
+            LicenseType.ONE_YEAR.name -> LicenseType.ONE_YEAR
+            LicenseType.LIFETIME.name -> LicenseType.LIFETIME
+            else -> LicenseType.NONE
+        }
+
+        private fun inferTimedPlanType(expiresAtMillis: Long, nowMillis: Long): LicenseType {
+            val days = ((expiresAtMillis - nowMillis) / DAY_MILLIS).coerceAtLeast(0L)
+            return when {
+                days <= 45L -> LicenseType.ONE_MONTH
+                days <= 180L -> LicenseType.THREE_MONTHS
+                else -> LicenseType.ONE_YEAR
+            }
+        }
+
+        private fun computeDayOffsetForPlan(plan: LicenseType, nowMillis: Long): Int {
             val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                 timeInMillis = nowMillis
-                add(Calendar.MONTH, 3)
+                when (plan) {
+                    LicenseType.ONE_MONTH -> add(Calendar.MONTH, 1)
+                    LicenseType.THREE_MONTHS -> add(Calendar.MONTH, 3)
+                    LicenseType.ONE_YEAR -> add(Calendar.YEAR, 1)
+                    LicenseType.LIFETIME, LicenseType.NONE -> Unit
+                }
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)

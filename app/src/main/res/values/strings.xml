@@ -30,4 +30,6 @@
     <string name="cd_delete_archived_session">Eliminar jornada del historial</string>
     <string name="cd_toggle_pin_visibility">Mostrar u ocultar clave maestra</string>
     <string name="cd_paste_code">Pegar código desde el portapapeles</string>
+    <string name="cd_sign_out">Cerrar sesión de Google</string>
+    <string name="cd_refresh_requests">Actualizar solicitudes</string>
 </resources>

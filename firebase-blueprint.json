@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "LicenseRequest": {
+      "title": "LicenseRequest",
+      "description": "Tracks a signed-in Google account, its device identifier, activation request status, and cryptographic license hash.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Google account that owns this license request."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from the Google account."
+        },
+        "deviceCode": {
+          "type": "string",
+          "description": "8-character device binding code in unambiguous Base32."
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "Human-readable Android device manufacturer and model."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "CODE_ISSUED", "ACTIVE", "EXPIRED"],
+          "description": "Current lifecycle state of the account license request."
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["NONE", "ONE_MONTH", "THREE_MONTHS", "ONE_YEAR", "LIFETIME"],
+          "description": "Assigned or active subscription duration."
+        },
+        "expiresAtMillis": {
+          "type": "integer",
+          "description": "UTC epoch millis when an active timed license expires (0 for NONE or LIFETIME)."
+        },
+        "activatedAtMillis": {
+          "type": "integer",
+          "description": "UTC epoch millis when the license was activated (0 if not yet active)."
+        },
+        "codeExpiresAtMillis": {
+          "type": "integer",
+          "description": "UTC epoch millis expiry scheduled when the owner issued the code (0 for NONE or LIFETIME)."
+        },
+        "issuedCodeHash": {
+          "type": "string",
+          "description": "Optional lowercase SHA-256 hex digest of 'uid|deviceCode|normalizedCode'."
+        },
+        "redeemedCode": {
+          "type": "string",
+          "description": "Optional normalized 12-character code submitted during activation, verified server-side against issuedCodeHash."
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest license request (clients write FieldValue.serverTimestamp())."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation server timestamp (clients write FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp (clients write FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "deviceCode",
+        "deviceModel",
+        "status",
+        "planType",
+        "expiresAtMillis",
+        "activatedAtMillis",
+        "codeExpiresAtMillis",
+        "requestedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IssuedCode": {
+      "title": "IssuedCode",
+      "description": "Owner-only record of generated activation codes so the owner can review and re-send issued codes without exposing plaintext to requesters.",
+      "type": "object",
+      "properties": {
+        "targetUserId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the requester."
+        },
+        "targetEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the requester."
+        },
+        "targetDisplayName": {
+          "type": "string",
+          "description": "Display name of the requester."
+        },
+        "deviceCode": {
+          "type": "string",
+          "description": "8-character Base32 device code."
+        },
+        "formattedKey": {
+          "type": "string",
+          "description": "Formatted 12-character key with dashes (XXXX-XXXX-XXXX)."
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["ONE_MONTH", "THREE_MONTHS", "ONE_YEAR", "LIFETIME"],
+          "description": "Duration granted by this code."
+        },
+        "durationDays": {
+          "type": "integer",
+          "description": "Duration in days (30, 90, 365, or 0 for lifetime)."
+        },
+        "expiresAtMillis": {
+          "type": "integer",
+          "description": "UTC epoch millis expiry timestamp (0 for lifetime)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp."
+        }
+      },
+      "required": [
+        "targetUserId",
+        "targetEmail",
+        "targetDisplayName",
+        "deviceCode",
+        "formattedKey",
+        "planType",
+        "durationDays",
+        "expiresAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Optional admin UID registry.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email of the admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin was added."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/license_requests/{userId}": {
+      "schema": { "$ref": "#/entities/LicenseRequest" },
+      "description": "One document per Google account tracking device info, request state, and license validity."
+    },
+    "/issued_codes/{codeHash}": {
+      "schema": { "$ref": "#/entities/IssuedCode" },
+      "description": "Admin-only vault storing generated activation codes keyed by SHA-256 hash."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Optional owner-managed admin UID registry."
+    }
+  }
+}

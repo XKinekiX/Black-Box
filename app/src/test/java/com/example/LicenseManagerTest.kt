@@ -120,7 +120,7 @@ class LicenseManagerTest {
 
         val license = (generator.generateKeyForDevice(deviceACode, isLifetime = false, nowMillis = start)
             as GenerateKeyResult.Success).license
-        assertEquals(LicenseType.QUARTERLY, license.type)
+        assertEquals(LicenseType.THREE_MONTHS, license.type)
         assertEquals("15/04/2026", LicenseManager.formatExpiryDate(license.expiresAtMillis!!))
 
         // Same day key for Device B fails on Device A
@@ -211,5 +211,35 @@ class LicenseManagerTest {
 
         assertEquals(PinVerifyResult.Success, manager.verifyOwnerPin(masterPin, nowMillis = t0 + 31_000L))
         assertEquals(0, manager.getPinLockRemainingSeconds(t0 + 31_000L))
+    }
+
+    @Test
+    fun `one month and one year plans generate distinct keys and account code hash is deterministic`() {
+        val start = utcMillis(2026, Calendar.JANUARY, 15)
+        val generator = LicenseManager(context, "test_license_gen", generatorCode)
+        val deviceA = LicenseManager(context, "test_license_a", deviceACode)
+
+        val oneMonth = (generator.generateKeyForPlan(deviceACode, LicenseType.ONE_MONTH, nowMillis = start)
+            as GenerateKeyResult.Success).license
+        assertEquals(LicenseType.ONE_MONTH, oneMonth.type)
+        assertEquals("15/02/2026", LicenseManager.formatExpiryDate(oneMonth.expiresAtMillis!!))
+        assertEquals(30L, LicenseManager.durationDaysForPlan(LicenseType.ONE_MONTH))
+
+        val oneYear = (generator.generateKeyForPlan(deviceACode, LicenseType.ONE_YEAR, nowMillis = start)
+            as GenerateKeyResult.Success).license
+        assertEquals(LicenseType.ONE_YEAR, oneYear.type)
+        assertEquals("15/01/2027", LicenseManager.formatExpiryDate(oneYear.expiresAtMillis!!))
+        assertEquals(365L, LicenseManager.durationDaysForPlan(LicenseType.ONE_YEAR))
+
+        val actResult = deviceA.activateKey(oneMonth.key, start)
+        assertTrue(actResult is ActivationResult.Success)
+        assertEquals(LicenseType.ONE_MONTH, (actResult as ActivationResult.Success).type)
+
+        val h1 = LicenseManager.computeAccountCodeHash("uid_123", "k7m2-9p4x", oneMonth.formattedKey)
+        val h2 = LicenseManager.computeAccountCodeHash("uid_123", "K7M29P4X", oneMonth.key.lowercase())
+        val hOtherUser = LicenseManager.computeAccountCodeHash("uid_999", "K7M29P4X", oneMonth.key)
+        assertEquals(64, h1.length)
+        assertEquals(h1, h2)
+        assertNotEquals(h1, hOtherUser)
     }
 }

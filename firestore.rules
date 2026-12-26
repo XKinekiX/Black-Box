@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHash(h) {
+      return h is string && h.size() == 64 && h.matches('^[0-9a-f]{64}$');
+    }
+
+    function isOwnerEmail() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'lxkinekixl@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerEmail() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidDeviceCode(code) {
+      return code is string && code.size() == 8 && code.matches('^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$');
+    }
+
+    function isValidLicenseStatus(status) {
+      return status in ['PENDING', 'CODE_ISSUED', 'ACTIVE', 'EXPIRED'];
+    }
+
+    function isValidPlanType(plan) {
+      return plan in ['NONE', 'ONE_MONTH', 'THREE_MONTHS', 'ONE_YEAR', 'LIFETIME'];
+    }
+
+    function isValidIssuedPlanType(plan) {
+      return plan in ['ONE_MONTH', 'THREE_MONTHS', 'ONE_YEAR', 'LIFETIME'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidEpochMillis(ms) {
+      return ms is int && ms >= 0 && ms <= 4102444800000;
+    }
+
+    function isValidLicenseRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        isValidDeviceCode(data.deviceCode) &&
+        data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 100 &&
+        isValidLicenseStatus(data.status) &&
+        isValidPlanType(data.planType) &&
+        isValidEpochMillis(data.expiresAtMillis) &&
+        isValidEpochMillis(data.activatedAtMillis) &&
+        isValidEpochMillis(data.codeExpiresAtMillis) &&
+        (!('issuedCodeHash' in data) || isValidHash(data.issuedCodeHash)) &&
+        (!('redeemedCode' in data) || (data.redeemedCode is string && data.redeemedCode.size() == 12 && data.redeemedCode.matches('^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$'))) &&
+        isValidTimestamp(data.requestedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIssuedCode(data) {
+      return data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+        data.targetEmail is string && data.targetEmail.size() >= 3 && data.targetEmail.size() <= 160 &&
+        data.targetDisplayName is string && data.targetDisplayName.size() <= 120 &&
+        isValidDeviceCode(data.deviceCode) &&
+        data.formattedKey is string && data.formattedKey.size() == 14 &&
+        data.formattedKey.matches('^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$') &&
+        isValidIssuedPlanType(data.planType) &&
+        data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 366 &&
+        isValidEpochMillis(data.expiresAtMillis) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /license_requests/{userId} {
+      // Single-doc read: requester owns their doc, owner/admin can read any
+      allow get: if isSignedIn() && isValidId(userId) &&
+        (request.auth.uid == userId || isAdmin());
+
+      // List query: owner email (no DB lookups) sees all; regular users only their own filtered query
+      allow list: if isOwnerEmail() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      // Create: signed-in user registers their own device in PENDING state only
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll([
+          'userId', 'email', 'displayName', 'deviceCode', 'deviceModel',
+          'status', 'planType', 'expiresAtMillis', 'activatedAtMillis',
+          'codeExpiresAtMillis', 'requestedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'email', 'displayName', 'deviceCode', 'deviceModel',
+          'status', 'planType', 'expiresAtMillis', 'activatedAtMillis',
+          'codeExpiresAtMillis', 'requestedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidLicenseRequest(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().planType == 'NONE' &&
+        incoming().expiresAtMillis == 0 &&
+        incoming().activatedAtMillis == 0 &&
+        incoming().codeExpiresAtMillis == 0;
+
+      // Update: validation helper wraps entire rule; partitioned into named actions
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidLicenseRequest(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Tier 1: Owner/Admin can issue codes, revoke, or adjust plans
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'planType', 'expiresAtMillis', 'activatedAtMillis',
+              'codeExpiresAtMillis', 'issuedCodeHash', 'redeemedCode',
+              'requestedAt', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2a: User refreshes device info / request while PENDING or EXPIRED
+          (
+            request.auth.uid == userId &&
+            existing().status in ['PENDING', 'EXPIRED'] &&
+            incoming().status == 'PENDING' &&
+            incoming().planType == existing().planType &&
+            incoming().expiresAtMillis == existing().expiresAtMillis &&
+            incoming().activatedAtMillis == existing().activatedAtMillis &&
+            incoming().codeExpiresAtMillis == existing().codeExpiresAtMillis &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'displayName', 'deviceCode', 'deviceModel',
+              'status', 'requestedAt', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2b: User redeems the issued code (server verifies SHA-256 hash!)
+          (
+            request.auth.uid == userId &&
+            existing().status == 'CODE_ISSUED' &&
+            incoming().status == 'ACTIVE' &&
+            ('issuedCodeHash' in existing()) &&
+            ('redeemedCode' in incoming()) &&
+            incoming().issuedCodeHash == existing().issuedCodeHash &&
+            incoming().planType == existing().planType &&
+            incoming().expiresAtMillis == existing().codeExpiresAtMillis &&
+            hashing.sha256(
+              (userId + '|' + existing().deviceCode + '|' + incoming().redeemedCode).toUtf8()
+            ).toHexString().lower() == existing().issuedCodeHash &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'redeemedCode', 'activatedAtMillis', 'expiresAtMillis', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2c: User updates basic Google profile display fields while CODE_ISSUED or ACTIVE
+          (
+            request.auth.uid == userId &&
+            existing().status in ['CODE_ISSUED', 'ACTIVE'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'displayName', 'deviceModel', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2d: Mark timed ACTIVE license as EXPIRED once server time passes expiresAtMillis
+          (
+            request.auth.uid == userId &&
+            existing().status == 'ACTIVE' &&
+            existing().planType != 'LIFETIME' &&
+            existing().expiresAtMillis > 0 &&
+            request.time.toMillis() >= existing().expiresAtMillis &&
+            incoming().status == 'EXPIRED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /issued_codes/{codeHash} {
+      // Strictly owner/admin vault — requesters can NEVER read plaintext codes here
+      allow get: if isAdmin() && isValidHash(codeHash);
+      allow list: if isOwnerEmail();
+
+      allow create: if isAdmin() &&
+        isValidHash(codeHash) &&
+        incoming().keys().hasAll([
+          'targetUserId', 'targetEmail', 'targetDisplayName', 'deviceCode',
+          'formattedKey', 'planType', 'durationDays', 'expiresAtMillis',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'targetUserId', 'targetEmail', 'targetDisplayName', 'deviceCode',
+          'formattedKey', 'planType', 'durationDays', 'expiresAtMillis',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidIssuedCode(incoming());
+
+      allow update: if isAdmin() &&
+        isValidHash(codeHash) &&
+        isValidIssuedCode(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().targetUserId == existing().targetUserId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'targetEmail', 'targetDisplayName', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidHash(codeHash);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) &&
+        (request.auth.uid == adminUid || isOwnerEmail());
+      allow list: if isOwnerEmail();
+      allow create: if isOwnerEmail() &&
+        isValidId(adminUid) &&
+        incoming().keys().hasAll(['email', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'createdAt']) &&
+        isValidAdminRecord(incoming());
+      allow update: if false;
+      allow delete: if isOwnerEmail() && isValidId(adminUid);
+    }
+  }
+}

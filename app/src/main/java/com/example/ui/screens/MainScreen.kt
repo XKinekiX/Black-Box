@@ -83,9 +83,13 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.license.ActivationResult
+import com.example.data.license.LicenseType
 import com.example.data.local.SessionFullDetail
 import com.example.ui.theme.appStrings
 import com.example.ui.theme.posColors
+import com.example.ui.viewmodel.CloudLicenseViewModel
+import com.example.ui.viewmodel.CloudStreamState
 import com.example.ui.viewmodel.SalesTab
 import com.example.ui.viewmodel.SalesUiState
 import com.example.ui.viewmodel.SalesViewModel
@@ -103,14 +107,49 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun MainScreen(
-    viewModel: SalesViewModel
+    viewModel: SalesViewModel,
+    cloudLicenseViewModel: CloudLicenseViewModel,
+    onSignOut: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val ownRequestState by cloudLicenseViewModel.ownRequestState.collectAsStateWithLifecycle()
+    val allRequestsState by cloudLicenseViewModel.allRequestsState.collectAsStateWithLifecycle()
+    val isCloudSyncing by cloudLicenseViewModel.isSyncing.collectAsStateWithLifecycle()
+    val cloudActionError by cloudLicenseViewModel.cloudActionError.collectAsStateWithLifecycle()
+    val isActivating by cloudLicenseViewModel.isActivating.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = MaterialTheme.appStrings
     val isEn = uiState.language == "en"
+
+    val ownCloudRequest = (ownRequestState as? CloudStreamState.Success)?.data
+    val ownCloudError = (ownRequestState as? CloudStreamState.Error)?.message ?: cloudActionError
+    val effectiveLicenseStatus = remember(ownCloudRequest, uiState.licenseStatus) {
+        cloudLicenseViewModel.computeEffectiveLicenseStatus(
+            cloudRequest = ownCloudRequest,
+            localStatus = uiState.licenseStatus
+        )
+    }
+
+    val activateKeyWithFeedback: (String, (ActivationResult) -> Unit) -> Unit = { rawKey, onDone ->
+        cloudLicenseViewModel.activateKeyForAccount(
+            rawKey = rawKey,
+            cloudRequest = ownCloudRequest
+        ) { result ->
+            if (result is ActivationResult.Success) {
+                viewModel.refreshLicenseStatus()
+                val msg = when (result.type) {
+                    LicenseType.LIFETIME -> if (isEn) "Lifetime license activated!" else "¡Licencia de por vida activada!"
+                    LicenseType.ONE_MONTH -> if (isEn) "1-month license activated!" else "¡Licencia de 1 mes activada!"
+                    LicenseType.ONE_YEAR -> if (isEn) "1-year license activated!" else "¡Licencia de 1 año activada!"
+                    else -> if (isEn) "3-month license activated!" else "¡Licencia de 3 meses activada!"
+                }
+                viewModel.notifyMessage(msg)
+            }
+            onDone(result)
+        }
+    }
     var pendingDetailForTxtExport by remember { mutableStateOf<SessionFullDetail?>(null) }
     var pendingDetailForPdfExport by remember { mutableStateOf<SessionFullDetail?>(null) }
     var showEditDateDialog by remember { mutableStateOf(false) }
@@ -311,7 +350,7 @@ fun MainScreen(
             isDarkTheme = uiState.isDarkTheme,
             language = uiState.language,
             uiScale = uiState.uiScale,
-            licenseStatus = uiState.licenseStatus,
+            licenseStatus = effectiveLicenseStatus,
             catalogCount = uiState.catalog.size,
             onToggleTheme = viewModel::toggleTheme,
             onSelectLanguage = viewModel::setLanguage,
@@ -345,19 +384,27 @@ fun MainScreen(
             },
             onOpenHistoryDetail = viewModel::openHistorySessionDetail,
             onDeleteHistorySession = viewModel::deleteArchivedSession,
-            onOpenOwnerGenerator = { showOwnerGeneratorDialog = true }
+            onOpenOwnerGenerator = { showOwnerGeneratorDialog = true },
+            userEmail = cloudLicenseViewModel.userEmail,
+            onSignOut = onSignOut
         )
     }
 
     if (showOwnerGeneratorDialog) {
         OwnerKeyGeneratorDialog(
-            licenseStatus = uiState.licenseStatus,
-            initialLockSeconds = viewModel.getOwnerPinLockRemainingSeconds(),
-            onVerifyPin = viewModel::verifyOwnerPin,
-            onGenerateKey = viewModel::generateLicenseKey,
+            licenseStatus = effectiveLicenseStatus,
+            initialLockSeconds = cloudLicenseViewModel.getOwnerPinLockRemainingSeconds(),
+            isOwnerAccount = cloudLicenseViewModel.isOwnerAccount,
+            requestsState = allRequestsState,
+            onVerifyPin = cloudLicenseViewModel::verifyOwnerPin,
+            onGenerateManualKey = cloudLicenseViewModel::generateManualKey,
+            onIssueCodeForRequest = cloudLicenseViewModel::issueCodeForCloudRequest,
+            onLoadIssuedCode = cloudLicenseViewModel::loadIssuedCodeForRequest,
+            onResetRequestToPending = cloudLicenseViewModel::resetRequestToPending,
+            onDeleteRequest = cloudLicenseViewModel::deleteRequest,
             onCopyKey = { key -> viewModel.copyText(key, "") },
             onShareKey = { text -> viewModel.shareText(text, preferWhatsApp = true) },
-            onActivateKey = viewModel::activateLicense,
+            onActivateKey = activateKeyWithFeedback,
             onDismiss = { showOwnerGeneratorDialog = false }
         )
     }
@@ -455,14 +502,31 @@ fun MainScreen(
                 ) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
-            } else if (!uiState.licenseStatus.isActivated) {
+            } else if (!effectiveLicenseStatus.isActivated) {
                 ActivationScreen(
-                    licenseStatus = uiState.licenseStatus,
+                    licenseStatus = effectiveLicenseStatus,
+                    userEmail = cloudLicenseViewModel.userEmail,
+                    deviceModel = cloudLicenseViewModel.deviceModel,
+                    cloudRequest = ownCloudRequest,
+                    isCloudSyncing = isCloudSyncing || ownRequestState is CloudStreamState.Loading,
+                    cloudError = ownCloudError,
+                    isActivating = isActivating,
                     isDarkTheme = uiState.isDarkTheme,
                     language = uiState.language,
                     onToggleTheme = viewModel::toggleTheme,
                     onSelectLanguage = viewModel::setLanguage,
-                    onActivateKey = viewModel::activateLicense,
+                    onActivateKey = activateKeyWithFeedback,
+                    onRetryCloudSync = cloudLicenseViewModel::syncOnStart,
+                    onRequestRenewal = {
+                        cloudLicenseViewModel.requestRenewal { res ->
+                            res.onSuccess {
+                                viewModel.notifyMessage(strings.activationRenewalSentMessage)
+                            }.onFailure { err ->
+                                viewModel.notifyMessage(err.message ?: if (isEn) "Could not send request." else "No se pudo enviar la solicitud.")
+                            }
+                        }
+                    },
+                    onSignOut = onSignOut,
                     onCopyDeviceCode = { code ->
                         viewModel.copyText(code, strings.activationDeviceCodeCopied)
                     },

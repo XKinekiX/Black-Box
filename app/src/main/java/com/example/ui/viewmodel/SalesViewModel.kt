@@ -259,6 +259,10 @@ class SalesViewModel(application: Application) : AndroidViewModel(application) {
         localInputs.update { it.copy(uiScale = clean) }
     }
 
+    fun refreshLicenseStatus() {
+        localInputs.update { it.copy(licenseVersion = it.licenseVersion + 1) }
+    }
+
     fun activateLicense(rawKey: String): ActivationResult {
         val result = licenseManager.activateKey(rawKey)
         if (result is ActivationResult.Success) {
@@ -268,6 +272,16 @@ class SalesViewModel(application: Application) : AndroidViewModel(application) {
                     "Lifetime license activated!"
                 } else {
                     "¡Licencia de por vida activada!"
+                }
+                LicenseType.ONE_MONTH -> if (isEn) {
+                    "1-month license activated!"
+                } else {
+                    "¡Licencia de 1 mes activada!"
+                }
+                LicenseType.ONE_YEAR -> if (isEn) {
+                    "1-year license activated!"
+                } else {
+                    "¡Licencia de 1 año activada!"
                 }
                 else -> if (isEn) {
                     "3-month license activated!"
